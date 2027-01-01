@@ -1,0 +1,3 @@
+/** The end of a shaft with three visits in it: straw, purple and blue, as steel turns when it gets hot. */
+export const Mark = () => <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="14.500" fill="#f7f8f8" stroke="#1b2329" strokeWidth="2" /><path d="M3.500 14h7l1.500-2 1.500 2h15" fill="none" stroke="#c8971f" strokeWidth="2.400" strokeLinejoin="round" /><path d="M2.500 19h9l2-5 2 5h14" fill="none" stroke="#7d3d68" strokeWidth="2.400" strokeLinejoin="round" /><path d="M4.500 24h8l3-15 3 15h3l1.500-5 1.500 5h3" fill="none" stroke="#1f4a73" strokeWidth="2.400" strokeLinejoin="round" /></svg>;
+export const Brand = () => <span className="brand"><Mark /><span>Whirbook</span></span>;
