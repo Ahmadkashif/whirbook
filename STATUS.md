@@ -1,6 +1,6 @@
 # Status of Whirbook, 2027-01-01
 
-Version 0.1.0. From a clean copy: 137 engine and API tests and 16 browser tests pass, `npm audit` finds nothing, a backup restores with the same rows, and the Docker image starts and opens the sample. All criteria below are met. What is not proven is whether it finds worn spindles in real machines.
+Version 0.1.0. From a clean copy: 141 engine and API tests and 16 browser tests pass, `npm audit` finds nothing, a backup restores with the same rows, and the Docker image starts and opens the sample. All criteria below are met. What is not proven is whether it finds worn spindles in real machines.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
