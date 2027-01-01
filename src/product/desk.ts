@@ -104,7 +104,8 @@ export function deleteMachine(ws: Desk, id: string) {
   ws.record("machine.deleted", machineName(m));
 }
 export const lives = (ws: Desk, machineId: string) => ws.data.list<LifeRow>("life", { where: { machine_id: machineId }, order: "created_at" });
-export const visits = (ws: Desk, machineId: string) => ws.data.list<VisitRow>("visit", { where: { machine_id: machineId } }).sort((a, b) => a.day.localeCompare(b.day) || a.created_at.localeCompare(b.created_at));
+/** In the order they were added, which is the order of their days, except after a move to a zone further west. */
+export const visits = (ws: Desk, machineId: string) => ws.data.list<VisitRow>("visit", { where: { machine_id: machineId } }).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.day.localeCompare(b.day));
 export const openings = (ws: Desk, machineId: string) => ws.data.list<OpeningRow>("opening", { where: { machine_id: machineId } });
 export const openVisit = (ws: Desk, machineId: string) => ws.data.list<VisitRow>("visit", { where: { machine_id: machineId, decided_at: null } })[0];
 export const bearingAt = (s: SpindleRow, at: string): Fitted | null => parse<Fitted[]>(s.bearings).find((b) => b.place === at) ?? null;
@@ -120,9 +121,11 @@ export function addVisit(ws: Desk, machineId: string, v: z.infer<typeof NewVisit
   const s = ws.data.get<SensorRow>("sensor", v.sensor_id, "That sensor");
   if (s.retired) throw new Oops(409, "That sensor is out of use.");
   const life = lives(ws, machineId).at(-1)!;
-  if (v.day < life.started) throw new Oops(400, `This spindle's time in the machine began on ${life.started}. Give that day or a later one.`);
+  // Today is always taken: after a move to a zone further west, these days can still be to come.
+  const now = v.day === today(ws);
+  if (v.day < life.started && !now) throw new Oops(400, `This spindle's time in the machine began on ${life.started}. Give that day or a later one.`);
   const last = visits(ws, machineId).at(-1);
-  if (last && v.day < last.day) throw new Oops(400, `The last visit was on ${last.day}. Visits are added in order.`);
+  if (last && v.day < last.day && !now) throw new Oops(400, `The last visit was on ${last.day}. Visits are added in order.`);
   const row = ws.data.insert<VisitRow>("visit", { ...v, machine_id: machineId, life_id: life.id, by_name: ws.userName });
   ws.record("visit.added", `${machineName(m)}, ${row.day}`);
   return row;
@@ -141,7 +144,7 @@ export function deleteVisit(ws: Deleter, id: string) {
 }
 
 /* Recordings */
-const recordingRows = (ws: Desk, machineId: string) => db().prepare("select r.*, v.life_id from recording r join visit v on v.id = r.visit_id where +r.workspace_id = ? and v.workspace_id = ? and v.machine_id = ? order by v.day, v.created_at, r.step, r.created_at, r.id").all(ws.id, ws.id, machineId) as (RecordingRow & { life_id: string })[];
+const recordingRows = (ws: Desk, machineId: string) => db().prepare("select r.*, v.life_id from recording r join visit v on v.id = r.visit_id where +r.workspace_id = ? and v.workspace_id = ? and v.machine_id = ? order by v.created_at, v.day, r.step, r.created_at, r.id").all(ws.id, ws.id, machineId) as (RecordingRow & { life_id: string })[];
 /** At most this much of a recording is measured. More adds time, not certainty. */
 const LONGEST = 30;
 const LOOSE = 400;
@@ -281,7 +284,7 @@ export async function addOpening(ws: Desk, machineId: string, o: z.infer<typeof 
   if (openVisit(ws, machineId)) throw new Oops(409, "Decide or delete the open visit first.");
   notAhead(ws, o.day);
   const life = lives(ws, machineId).at(-1)!, last = visits(ws, machineId).at(-1);
-  if (o.day < life.started || (last && o.day < last.day)) throw new Oops(400, "That day is before the last visit or before this spindle was fitted.");
+  if (o.day !== today(ws) && (o.day < life.started || (last && o.day < last.day))) throw new Oops(400, "That day is before the last visit or before this spindle was fitted.");
   // The call that the finding stands beside: the last graded one on this same spindle.
   const beside = visits(ws, machineId).filter((v) => v.life_id === life.id && v.grade).at(-1);
   const saved = photo ? await saveFile(ws.id, ws.userId, photo, ["image/png", "image/jpeg", "image/webp"]) : null;
